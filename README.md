@@ -102,6 +102,18 @@ print(dati["nome"], dati["citta"])
 
 Con `json=True` la libreria chiede a DeepSeek il formato JSON e restituisce un `dict`. Il prompt deve contenere la parola "json" (requisito dell'API).
 
+### Mostrare la risposta in Markdown (Colab/Jupyter)
+
+```python
+risposta = ai_provider.get_response(
+    system="Rispondi con titoli, elenchi e tabelle.",
+    user="Confronta i tre approcci principali.",
+)
+ai_provider.show_markdown(risposta)
+```
+
+In Colab/Jupyter il Markdown viene renderizzato; in un normale script Python il testo viene stampato.
+
 ## API
 
 ### `init(api_key=None, model=None, base_url=None, env_file=".env", *, timeout=None)`
@@ -125,6 +137,10 @@ prompt = ai_provider.render(Path("prompts/analisi.md"), base_di_dati="dati.csv")
 ### `load_file(path)`
 
 Legge un file di dati e ne restituisce il testo. Supporta qualsiasi file di testo (`.txt`, `.md`, `.csv`, ...); `.json`, `.yaml` e `.yml` vengono interpretati e ri-serializzati in JSON indentato per essere più leggibili nel prompt.
+
+### `show_markdown(text)`
+
+Mostra il testo come Markdown in Colab/Jupyter; in un normale script Python lo stampa.
 
 ### `ai_provider.last_usage`
 
@@ -153,6 +169,7 @@ ai_provider/
 │   ├── __init__.py   # API pubblica
 │   ├── config.py     # init + parser .env
 │   ├── client.py     # chiamata HTTP DeepSeek
+│   ├── display.py    # show_markdown per Colab/Jupyter
 │   ├── prompt.py     # render + load_file
 │   └── errors.py     # eccezioni
 └── examples/

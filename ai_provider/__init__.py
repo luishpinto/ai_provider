@@ -21,6 +21,7 @@ from __future__ import annotations
 
 from .client import get_last_usage, get_response
 from .config import Config, get_config, init
+from .display import show_markdown
 from .errors import AIProviderError, APIResponseError, MissingAPIKeyError
 from .prompt import load_file, render
 
@@ -31,6 +32,7 @@ __all__ = [
     "get_response",
     "render",
     "load_file",
+    "show_markdown",
     "get_config",
     "get_last_usage",
     "last_usage",

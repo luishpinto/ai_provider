@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import os
+import sys
 import tempfile
 import unittest
 from pathlib import Path
@@ -186,6 +187,17 @@ class ClientTests(BaseTest):
         ):
             with self.assertRaises(ai_provider.AIProviderError):
                 ai_provider.get_response("s", "u")
+
+
+class DisplayTests(unittest.TestCase):
+    def test_fallback_senza_ipython(self) -> None:
+        with mock.patch.dict(
+            sys.modules, {"IPython": None, "IPython.display": None}
+        ):
+            with mock.patch("builtins.print") as fake_print:
+                ai_provider.show_markdown("# Titolo")
+
+        fake_print.assert_called_once_with("# Titolo")
 
 
 if __name__ == "__main__":
