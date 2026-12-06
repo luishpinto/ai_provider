@@ -1,0 +1,161 @@
+# ai_provider
+
+Libreria Python minimalista per usare **DeepSeek** nei tuoi script: una sola import, il token in un file `.env`, una funzione per comporre il prompt con i dati e una per ottenere la risposta.
+
+```python
+import ai_provider
+```
+
+## Installazione
+
+```bash
+cd /home/beckter/python/projects/ai_provider
+python3 -m venv .venv
+source .venv/bin/activate
+pip install -e .
+```
+
+Se usi il Python di sistema e pip è bloccato da PEP 668 (Debian/Ubuntu):
+
+```bash
+pip install --user -e .
+# oppure, se sai cosa stai facendo:
+pip install --break-system-packages -e .
+```
+
+L'unica dipendenza obbligatoria è `requests`. Il supporto YAML è opzionale:
+
+```bash
+pip install -e ".[yaml]"
+```
+
+## Configurazione
+
+```bash
+cp .env.example .env
+```
+
+Apri `.env` e inserisci la chiave presa da <https://platform.deepseek.com/api_keys>:
+
+```dotenv
+DEEPSEEK_API_KEY=sk-...
+```
+
+Variabili supportate:
+
+| Variabile           | Default                     | Descrizione                          |
+| ------------------- | --------------------------- | ------------------------------------ |
+| `DEEPSEEK_API_KEY`  | —                           | Chiave API (obbligatoria)            |
+| `DEEPSEEK_MODEL`    | `deepseek-chat`             | Modello (`deepseek-reasoner` è l'altro) |
+| `DEEPSEEK_BASE_URL` | `https://api.deepseek.com`  | Endpoint API                         |
+
+Il file `.env` viene letto dalla cartella corrente oppure dal percorso passato a `init(env_file=...)`.
+
+## Uso rapido
+
+```python
+import ai_provider
+
+ai_provider.init()  # legge .env; si inizializza da solo anche se lo ometti
+
+prompt = ai_provider.render(
+    """
+Analizza i dati:
+
+INPUT:
+
+{{ base_di_dati }}
+""",
+    base_di_dati="dati.csv",   # path esistente → contenuto del file
+)
+
+risposta = ai_provider.get_response(
+    system="Sei un analista dati preciso.",
+    user=prompt,
+    temperature=0.2,
+)
+print(risposta)
+```
+
+### Scorciatoia con `files=`
+
+Puoi saltare `render` e passare i dati direttamente a `get_response`:
+
+```python
+risposta = ai_provider.get_response(
+    system="Sei un analista dati preciso.",
+    user="Analizza questi dati:\n\nINPUT:\n{{ base_di_dati }}",
+    files={"base_di_dati": "dati.csv"},
+)
+```
+
+### Risposta JSON
+
+```python
+dati = ai_provider.get_response(
+    system="Rispondi sempre in JSON.",
+    user='Estrai nome e città da: "Mario Rossi, Milano". Rispondi in JSON.',
+    json=True,
+)
+print(dati["nome"], dati["citta"])
+```
+
+Con `json=True` la libreria chiede a DeepSeek il formato JSON e restituisce un `dict`. Il prompt deve contenere la parola "json" (requisito dell'API).
+
+## API
+
+### `init(api_key=None, model=None, base_url=None, env_file=".env", *, timeout=None)`
+
+Configura il client. Ordine di risoluzione della chiave: argomento → `DEEPSEEK_API_KEY` → configurazione precedente. È idempotente: puoi richiamarla per cambiare modello o endpoint. Se manca la chiave solleva `MissingAPIKeyError`.
+
+### `get_response(system, user, *, model=None, temperature=0.7, max_tokens=None, json=False, files=None, timeout=None)`
+
+Invia il prompt e restituisce il testo della risposta (o un `dict` con `json=True`). `files` è una scorciatoia per riempire i placeholder di `user`. Su errori HTTP solleva `APIResponseError` (con `status_code` e `response_body`); su problemi di rete solleva `AIProviderError`.
+
+### `render(template, **values)`
+
+Sostituisce i placeholder `{{ nome }}` (con o senza spazi). Se un valore è un `Path` o una stringa che punta a un file esistente, inserisce il contenuto del file. Dizionari e liste vengono serializzati in JSON. Se un placeholder resta senza valore solleva `AIProviderError` con l'elenco dei nomi mancanti.
+
+Puoi passare anche il template come `Path`, per leggerlo da file:
+
+```python
+prompt = ai_provider.render(Path("prompts/analisi.md"), base_di_dati="dati.csv")
+```
+
+### `load_file(path)`
+
+Legge un file di dati e ne restituisce il testo. Supporta qualsiasi file di testo (`.txt`, `.md`, `.csv`, ...); `.json`, `.yaml` e `.yml` vengono interpretati e ri-serializzati in JSON indentato per essere più leggibili nel prompt.
+
+### `ai_provider.last_usage`
+
+Dizionario con i token dell'ultima chiamata (`prompt_tokens`, `completion_tokens`, `total_tokens`, ...).
+
+## Test
+
+```bash
+python -m unittest discover -s tests -v
+```
+
+I test sono offline: la chiamata HTTP a DeepSeek è simulata, quindi non serve la chiave API.
+
+## Note
+
+- `render` **non** è Jinja: supporta solo placeholder semplici `{{ nome }}`.
+- I file di dati vengono inseriti integralmente nel prompt: controlla la dimensione rispetto al limite di contesto del modello.
+- La chiave API non viene mai stampata da `repr(Config)` né salvata su disco dalla libreria.
+- Per un uso multi-turno puoi concatenare le risposte al prompt utente, oppure estendere `client.py` con una funzione `chat(messages)`.
+
+## Struttura
+
+```
+ai_provider/
+├── ai_provider/
+│   ├── __init__.py   # API pubblica
+│   ├── config.py     # init + parser .env
+│   ├── client.py     # chiamata HTTP DeepSeek
+│   ├── prompt.py     # render + load_file
+│   └── errors.py     # eccezioni
+└── examples/
+    ├── esempio.py
+    └── dati.csv
+```
