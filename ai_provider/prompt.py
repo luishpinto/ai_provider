@@ -11,6 +11,7 @@ from .errors import AIProviderError
 
 _PLACEHOLDER_RE = re.compile(r"\{\{\s*([A-Za-z_][A-Za-z0-9_]*)\s*\}\}")
 _STRUCTURED_SUFFIXES = {".json", ".yaml", ".yml"}
+_PROMPT_SUFFIXES = {".md", ".txt", ".prompt"}
 _MAX_INLINE_PATH = 4096
 
 
@@ -69,6 +70,65 @@ def _looks_like_path(value: str) -> bool:
     if not value or len(value) > _MAX_INLINE_PATH:
         return False
     return "\n" not in value and "\r" not in value
+
+
+def _prompt_path_hint(value: str) -> bool:
+    """Indica se una stringa sembra il path di un prompt e non testo inline."""
+
+    if not _looks_like_path(value):
+        return False
+    if Path(value).suffix.lower() not in _PROMPT_SUFFIXES:
+        return False
+    return (
+        value.startswith(("/", "./", "../", "~/", "~"))
+        or "/" in value
+        or "\\" in value
+    )
+
+
+def read_prompt(source: str | Path, **values: Any) -> str:
+    """Legge un prompt da un file o da testo inline e compila i placeholder.
+
+    Il contenuto del file viene letto cosi' com'e' (nessuna conversione
+    JSON/YAML): i prompt Markdown restano identici al file.
+
+    Args:
+        source: ``Path`` di un file, stringa con il percorso di un file
+            esistente, oppure testo del prompt.
+        **values: valori da inserire nei placeholder ``{{ nome }}``.
+
+    Raises:
+        FileNotFoundError: se un percorso indica un file inesistente.
+        AIProviderError: se il prompt contiene placeholder senza valore.
+    """
+
+    if isinstance(source, Path):
+        path = source.expanduser()
+        if not path.is_file():
+            raise FileNotFoundError(f"File prompt non trovato: {path.resolve()}")
+        template = _read_text(path)
+    elif isinstance(source, str):
+        candidate = Path(source).expanduser()
+        try:
+            is_file = _looks_like_path(source) and candidate.is_file()
+        except (OSError, ValueError):
+            is_file = False
+
+        if is_file:
+            template = _read_text(candidate)
+        elif _prompt_path_hint(source):
+            raise FileNotFoundError(
+                f"File prompt non trovato: {candidate.resolve()}"
+            )
+        else:
+            template = source
+    else:
+        raise TypeError(
+            "Il prompt deve essere una stringa o un path: "
+            f"ricevuto {type(source).__name__}."
+        )
+
+    return render(template, **values)
 
 
 def _coerce(value: Any) -> str:

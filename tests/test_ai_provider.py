@@ -79,6 +79,59 @@ class RenderTests(BaseTest):
         self.assertIn("a, b", str(ctx.exception))
 
 
+class ReadPromptTests(BaseTest):
+    def setUp(self) -> None:
+        super().setUp()
+        self.prompt_dir = self.root / "prompt" / "sys"
+        self.prompt_dir.mkdir(parents=True)
+        self.prompt_file = self.prompt_dir / "scrittore_sys.md"
+        self.prompt_file.write_text(
+            "Sei uno scrittore {{ stile }}.", encoding="utf-8"
+        )
+
+    def test_da_path(self) -> None:
+        self.assertEqual(
+            ai_provider.read_prompt(self.prompt_file, stile="ironico"),
+            "Sei uno scrittore ironico.",
+        )
+
+    def test_da_stringa(self) -> None:
+        self.assertEqual(
+            ai_provider.read_prompt(str(self.prompt_file), stile="serio"),
+            "Sei uno scrittore serio.",
+        )
+
+    def test_file_senza_estensione(self) -> None:
+        path = self.prompt_dir / "scrittore"
+        path.write_text("Ciao {{ nome }}", encoding="utf-8")
+        self.assertEqual(
+            ai_provider.read_prompt(str(path), nome="Mario"),
+            "Ciao Mario",
+        )
+
+    def test_testo_inline(self) -> None:
+        self.assertEqual(
+            ai_provider.read_prompt("Ciao {{ nome }}", nome="Mario"),
+            "Ciao Mario",
+        )
+
+    def test_testo_con_slash_non_e_path(self) -> None:
+        testo = "Spiega HTTP/2 e la data 06/12/2026."
+        self.assertEqual(ai_provider.read_prompt(testo), testo)
+
+    def test_file_mancante(self) -> None:
+        with self.assertRaises(FileNotFoundError) as ctx:
+            ai_provider.read_prompt(str(self.prompt_dir / "manca.md"))
+        self.assertIn("manca.md", str(ctx.exception))
+
+    def test_preserva_markdown(self) -> None:
+        path = self.root / "prompt" / "usr" / "riassumi.md"
+        path.parent.mkdir(parents=True)
+        contenuto = "# Titolo\n\n- uno\n- due\n"
+        path.write_text(contenuto, encoding="utf-8")
+        self.assertEqual(ai_provider.read_prompt(path), contenuto)
+
+
 class EnvTests(BaseTest):
     def test_parser_env(self) -> None:
         env = self.root / "custom.env"

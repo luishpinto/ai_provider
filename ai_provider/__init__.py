@@ -23,7 +23,7 @@ from .client import get_last_usage, get_response
 from .config import Config, get_config, init
 from .display import show_markdown
 from .errors import AIProviderError, APIResponseError, MissingAPIKeyError
-from .prompt import load_file, render
+from .prompt import load_file, read_prompt, render
 
 __version__ = "0.1.0"
 
@@ -31,6 +31,7 @@ __all__ = [
     "init",
     "get_response",
     "render",
+    "read_prompt",
     "load_file",
     "show_markdown",
     "get_config",

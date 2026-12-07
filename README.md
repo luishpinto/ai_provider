@@ -89,6 +89,24 @@ risposta = ai_provider.get_response(
 )
 ```
 
+### Prompt da file
+
+Puoi tenere i prompt in file separati, ad esempio `prompt/sys/scrittore_sys.md`
+e `prompt/usr/riassumere_articolo_usr.md`:
+
+```python
+sys = ai_provider.read_prompt("prompt/sys/scrittore_sys.md")
+usr = ai_provider.read_prompt(
+    "prompt/usr/riassumere_articolo_usr.md",
+    articolo="articoli/pezzo.md",
+)
+
+risposta = ai_provider.get_response(system=sys, user=usr)
+```
+
+`read_prompt` accetta sia un percorso (`str` o `Path`) sia direttamente il testo
+del prompt. I path relativi vengono risolti dalla cartella corrente.
+
 ### Risposta JSON
 
 ```python
@@ -134,6 +152,20 @@ Puoi passare anche il template come `Path`, per leggerlo da file:
 prompt = ai_provider.render(Path("prompts/analisi.md"), base_di_dati="dati.csv")
 ```
 
+### `read_prompt(source, **values)`
+
+Legge un prompt da un file o da testo inline e compila i placeholder `{{ nome }}`.
+`source` può essere:
+
+- un `Path` (letto sempre come file);
+- una stringa con il percorso di un file esistente;
+- una stringa di testo normale, usata direttamente come prompt.
+
+Il contenuto del file viene letto così com'è, senza conversioni JSON/YAML: un
+prompt Markdown resta identico al file. Se una stringa sembra un percorso (per
+esempio finisce con `.md`, `.txt` o `.prompt` e contiene un separatore) ma il
+file non esiste, solleva `FileNotFoundError`.
+
 ### `load_file(path)`
 
 Legge un file di dati e ne restituisce il testo. Supporta qualsiasi file di testo (`.txt`, `.md`, `.csv`, ...); `.json`, `.yaml` e `.yml` vengono interpretati e ri-serializzati in JSON indentato per essere più leggibili nel prompt.
@@ -170,9 +202,13 @@ ai_provider/
 │   ├── config.py     # init + parser .env
 │   ├── client.py     # chiamata HTTP DeepSeek
 │   ├── display.py    # show_markdown per Colab/Jupyter
-│   ├── prompt.py     # render + load_file
+│   ├── prompt.py     # render + read_prompt + load_file
 │   └── errors.py     # eccezioni
 └── examples/
     ├── esempio.py
-    └── dati.csv
+    ├── esempio_prompt_file.py
+    ├── dati.csv
+    └── prompt/
+        ├── sys/analista_sys.md
+        └── usr/analisi_usr.md
 ```
