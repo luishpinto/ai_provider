@@ -107,6 +107,22 @@ risposta = ai_provider.get_response(system=sys, user=usr)
 `read_prompt` accetta sia un percorso (`str` o `Path`) sia direttamente il testo
 del prompt. I path relativi vengono risolti dalla cartella corrente.
 
+In alternativa puoi passare i file direttamente a `get_response` usando `Path`
+per `system` e `user`:
+
+```python
+from pathlib import Path
+
+risposta = ai_provider.get_response(
+    system=Path("prompt/sys/scrittore_sys.md"),
+    user=Path("prompt/usr/riassumere_articolo_usr.md"),
+    files={"articolo": "articoli/pezzo.md"},
+)
+```
+
+Le stringhe restano testo: `system="prompt/sys/scrittore_sys.md"` **non** viene
+letto come file. Per i file usa `Path(...)` oppure `read_prompt(...)`.
+
 ### Risposta JSON
 
 ```python
@@ -140,7 +156,7 @@ Configura il client. Ordine di risoluzione della chiave: argomento → `DEEPSEEK
 
 ### `get_response(system, user, *, model=None, temperature=0.7, max_tokens=None, json=False, files=None, timeout=None)`
 
-Invia il prompt e restituisce il testo della risposta (o un `dict` con `json=True`). `files` è una scorciatoia per riempire i placeholder di `user`. Su errori HTTP solleva `APIResponseError` (con `status_code` e `response_body`); su problemi di rete solleva `AIProviderError`.
+Invia il prompt e restituisce il testo della risposta (o un `dict` con `json=True`). `system` e `user` accettano una stringa (testo) oppure un `Path` (file letto come prompt). `files` è una scorciatoia per riempire i placeholder sia di `system` sia di `user`; i valori che sono path esistenti vengono letti come file di dati. Su errori HTTP solleva `APIResponseError` (con `status_code` e `response_body`); su problemi di rete solleva `AIProviderError`.
 
 ### `render(template, **values)`
 

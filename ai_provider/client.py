@@ -3,13 +3,14 @@
 from __future__ import annotations
 
 import json as _json
+from pathlib import Path
 from typing import Any, Mapping
 
 import requests
 
 from .config import Config, get_config
 from .errors import AIProviderError, APIResponseError
-from .prompt import render
+from .prompt import read_prompt, render
 
 _last_usage: dict[str, Any] = {}
 
@@ -48,9 +49,22 @@ def _extract_error(response: requests.Response) -> str:
     return text[:500] if text else f"HTTP {response.status_code}"
 
 
+def _resolve_prompt(source: str | Path, values: Mapping[str, Any]) -> str:
+    """Trasforma un prompt in testo, leggendo i file indicati con ``Path``."""
+
+    if isinstance(source, Path):
+        return read_prompt(source, **dict(values))
+    if isinstance(source, str):
+        return render(source, **dict(values)) if values else source
+    raise AIProviderError(
+        "Il prompt deve essere una stringa o un Path: "
+        f"ricevuto {type(source).__name__}."
+    )
+
+
 def get_response(
-    system: str,
-    user: str,
+    system: str | Path,
+    user: str | Path,
     *,
     model: str | None = None,
     temperature: float = 0.7,
@@ -62,14 +76,16 @@ def get_response(
     """Invia un prompt a DeepSeek e restituisce la risposta.
 
     Args:
-        system: prompt di sistema.
-        user: prompt utente; può contenere placeholder ``{{ nome }}``.
+        system: prompt di sistema; una stringa è testo, un ``Path`` viene
+            letto come file.
+        user: prompt utente; una stringa è testo, un ``Path`` viene letto
+            come file. Può contenere placeholder ``{{ nome }}``.
         model: modello da usare (default dalla configurazione).
         temperature: creatività della risposta (0-2).
         max_tokens: limite massimo dei token generati.
         json: se True richiede una risposta JSON e restituisce un dict.
-        files: valori per i placeholder del prompt; i path esistenti
-            vengono letti come file di dati.
+        files: valori per i placeholder di ``system`` e ``user``; i path
+            esistenti vengono letti come file di dati.
         timeout: timeout della richiesta in secondi.
 
     Returns:
@@ -78,17 +94,15 @@ def get_response(
 
     config = get_config()
 
-    if files:
-        user = render(user, **dict(files))
-
-    if not isinstance(user, str):
-        raise AIProviderError("Il prompt utente deve essere una stringa.")
+    values = dict(files or {})
+    system_text = _resolve_prompt(system, values)
+    user_text = _resolve_prompt(user, values)
 
     payload: dict[str, Any] = {
         "model": model or config.model,
         "messages": [
-            {"role": "system", "content": str(system)},
-            {"role": "user", "content": user},
+            {"role": "system", "content": system_text},
+            {"role": "user", "content": user_text},
         ],
         "temperature": temperature,
     }

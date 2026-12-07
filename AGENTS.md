@@ -12,7 +12,7 @@ progetto separato `../ricerca_tavily`.
 Libreria minimale per script Python:
 
 - `init()` — carica `.env` e configura il client
-- `get_response()` — chiamata HTTP a DeepSeek, con supporto JSON e file
+- `get_response()` — chiamata HTTP a DeepSeek, con supporto JSON, prompt da `Path` e file di dati
 - `render()` — sostituisce placeholder `{{ nome }}` (i path esistenti vengono letti)
 - `read_prompt()` — legge un prompt da file o testo inline e compila i placeholder
 - `load_file()` — legge file di testo; JSON/YAML vengono ri-serializzati in JSON

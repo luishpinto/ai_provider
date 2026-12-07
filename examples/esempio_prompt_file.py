@@ -27,7 +27,15 @@ prompt = ai_provider.read_prompt(
 print("--- PROMPT INVIATO ---")
 print(prompt)
 
-# 3) Ottiene la risposta
+# 3) Ottiene la risposta. In alternativa, get_response accetta direttamente
+#    i Path dei prompt senza passare da read_prompt:
+#
+#    risposta = ai_provider.get_response(
+#        system=PROMPT_DIR / "sys" / "analista_sys.md",
+#        user=PROMPT_DIR / "usr" / "analisi_usr.md",
+#        files={"base_di_dati": DATI},
+#        temperature=0.2,
+#    )
 risposta = ai_provider.get_response(
     system=system,
     user=prompt,

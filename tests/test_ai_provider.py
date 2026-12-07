@@ -205,6 +205,79 @@ class ClientTests(BaseTest):
         self.assertEqual(payload["max_tokens"], 32)
         self.assertEqual(timeout, 120.0)
 
+    def test_system_e_user_da_path(self) -> None:
+        prompt_dir = self.root / "prompt"
+        prompt_dir.mkdir()
+        system_path = prompt_dir / "sys.md"
+        user_path = prompt_dir / "usr.md"
+        system_path.write_text("Sei un {{ ruolo }}.", encoding="utf-8")
+        user_path.write_text("Riassumi {{ articolo }}.", encoding="utf-8")
+        articolo = self.root / "articolo.md"
+        articolo.write_text("Testo dell'articolo", encoding="utf-8")
+
+        risposta = FakeResponse(
+            200,
+            {"choices": [{"message": {"content": "ok"}}], "usage": {}},
+        )
+        with mock.patch.object(
+            client_module.requests, "post", return_value=risposta
+        ) as fake_post:
+            ai_provider.get_response(
+                system_path,
+                user_path,
+                files={"ruolo": "editor", "articolo": articolo},
+            )
+
+        messages = fake_post.call_args.kwargs["json"]["messages"]
+        self.assertEqual(messages[0]["content"], "Sei un editor.")
+        self.assertIn("Testo dell'articolo", messages[1]["content"])
+
+    def test_files_applica_anche_al_system(self) -> None:
+        risposta = FakeResponse(
+            200,
+            {"choices": [{"message": {"content": "ok"}}], "usage": {}},
+        )
+        with mock.patch.object(
+            client_module.requests, "post", return_value=risposta
+        ) as fake_post:
+            ai_provider.get_response(
+                "Sei un {{ ruolo }}",
+                "ciao",
+                files={"ruolo": "editor"},
+            )
+
+        messages = fake_post.call_args.kwargs["json"]["messages"]
+        self.assertEqual(messages[0]["content"], "Sei un editor")
+
+    def test_stringa_path_resta_testo(self) -> None:
+        path = self.root / "prompt" / "usr.md"
+        path.parent.mkdir(parents=True)
+        path.write_text("CONTENUTO FILE", encoding="utf-8")
+
+        risposta = FakeResponse(
+            200,
+            {"choices": [{"message": {"content": "ok"}}], "usage": {}},
+        )
+        with mock.patch.object(
+            client_module.requests, "post", return_value=risposta
+        ) as fake_post:
+            ai_provider.get_response("sys", str(path))
+
+        messages = fake_post.call_args.kwargs["json"]["messages"]
+        self.assertEqual(messages[1]["content"], str(path))
+        self.assertNotIn("CONTENUTO FILE", messages[1]["content"])
+
+    def test_path_mancante(self) -> None:
+        with self.assertRaises(FileNotFoundError):
+            ai_provider.get_response(
+                system=self.root / "manca.md",
+                user="ciao",
+            )
+
+    def test_tipo_prompt_non_valido(self) -> None:
+        with self.assertRaises(ai_provider.AIProviderError):
+            ai_provider.get_response(123, "ciao")  # type: ignore[arg-type]
+
     def test_json_mode(self) -> None:
         risposta = FakeResponse(
             200,
